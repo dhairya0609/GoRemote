@@ -10,6 +10,7 @@ import "os/exec"
 type sandboxLimits struct {
 	cpuSeconds  int
 	memoryBytes int64
+	wallSeconds int
 	asRunner    bool
 }
 

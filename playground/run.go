@@ -142,13 +142,13 @@ func (r *runner) run(ctx context.Context, src string) RunResult {
 	build := exec.CommandContext(buildCtx, r.goBin, "build", "-trimpath", "-o", bin, ".")
 	build.Dir = dir
 	build.Env = r.buildEnv(dir)
-	sandbox(build, sandboxLimits{cpuSeconds: 30, memoryBytes: 900 << 20, asRunner: true})
+	sandbox(build, sandboxLimits{cpuSeconds: 30, memoryBytes: 900 << 20, wallSeconds: int(buildTimeout / time.Second), asRunner: true})
 	var buildOut bytes.Buffer
 	build.Stdout, build.Stderr = &buildOut, &buildOut
 	start := time.Now()
 	err = build.Run()
 	res.BuildMs = time.Since(start).Milliseconds()
-	if buildCtx.Err() != nil {
+	if buildCtx.Err() != nil || killedAtDeadline(err, time.Since(start), buildTimeout) {
 		res.TimedOut = true
 		res.Stderr = "build took longer than " + buildTimeout.String()
 		res.ExitCode = -1
@@ -167,7 +167,7 @@ func (r *runner) run(ctx context.Context, src string) RunResult {
 	prog := exec.CommandContext(runCtx, bin)
 	prog.Dir = dir
 	prog.Env = []string{"GOMAXPROCS=2", "GOMEMLIMIT=200MiB", "HOME=" + dir, "TMPDIR=" + dir}
-	sandbox(prog, sandboxLimits{cpuSeconds: runCPUSeconds, memoryBytes: runMemoryBytes, asRunner: true})
+	sandbox(prog, sandboxLimits{cpuSeconds: runCPUSeconds, memoryBytes: runMemoryBytes, wallSeconds: int(runTimeout / time.Second), asRunner: true})
 	stdout := &capped{limit: maxOutputBytes}
 	stderr := &capped{limit: maxOutputBytes}
 	prog.Stdout, prog.Stderr = stdout, stderr
@@ -178,8 +178,11 @@ func (r *runner) run(ctx context.Context, src string) RunResult {
 	res.Stdout, res.Stderr = stdout.String(), stderr.String()
 	res.Truncated = stdout.over || stderr.over
 	res.ExitCode = exitCode(err)
-	if runCtx.Err() != nil {
+	if runCtx.Err() != nil || killedAtDeadline(err, time.Since(start), runTimeout) {
 		res.TimedOut = true
+	}
+	if limitKilled(err) {
+		res.ExitCode = -1 // stopped by a limit, reported the same way however it was delivered
 	}
 	res.Stage = "done"
 	return res
@@ -221,6 +224,25 @@ func cleanBuildOutput(out, dir string) string {
 		keep = append(keep, line)
 	}
 	return strings.TrimSpace(strings.Join(keep, "\n"))
+}
+
+// The coreutils timeout wrapper exits 124 when it stopped the program at the wall-clock
+// limit, and 128+signal when the program was killed by something else (a CPU limit).
+const (
+	exitTimedOut = 124
+	exitKilled   = 128 + 9  // SIGKILL: the hard CPU limit
+	exitCPUTime  = 128 + 24 // SIGXCPU: the CPU time limit
+)
+
+func limitKilled(err error) bool {
+	c := exitCode(err)
+	return c == exitTimedOut || c == exitKilled || c == exitCPUTime
+}
+
+// killedAtDeadline: the wrapper stopped the program at the wall-clock limit (the server's own
+// context may fire a moment later, or its kill may not be permitted in the container).
+func killedAtDeadline(err error, took, limit time.Duration) bool {
+	return exitCode(err) == exitTimedOut || (exitCode(err) == exitKilled && took >= limit-300*time.Millisecond)
 }
 
 func exitCode(err error) int {

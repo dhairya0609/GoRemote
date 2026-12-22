@@ -17,6 +17,9 @@ import (
 type sandboxLimits struct {
 	cpuSeconds  int
 	memoryBytes int64
+	// wallSeconds: killed by coreutils timeout, running as the same user as the program, so it
+	// works even where the server's own kill is refused (containers without CAP_KILL).
+	wallSeconds int
 	asRunner    bool
 }
 
@@ -46,6 +49,10 @@ func sandbox(cmd *exec.Cmd, l sandboxLimits) {
 			"--"}
 		cmd.Args = append(args, cmd.Args...)
 		cmd.Path = pl
+	}
+	if t, err := exec.LookPath("timeout"); err == nil && l.wallSeconds > 0 {
+		cmd.Args = append([]string{t, "-s", "KILL", strconv.Itoa(l.wallSeconds)}, cmd.Args...)
+		cmd.Path = t
 	}
 	attr := &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	if uid, gid, ok := runnerIDs(); ok && l.asRunner {
