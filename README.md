@@ -2,6 +2,8 @@
 
 Write Go code, save it, and run it on a remote server, safely. Every user gets their own isolated environment, code is screened for malicious patterns before it runs, and requests are shared across two servers so one busy user doesn't slow down everyone else.
 
+**Try it:** the [GoRemote Playground](playground/) lets you write and run Go in your browser and watch each run pass the safety check, the queue, the build and the sandbox.
+
 ## What it does
 
 - **Run Go code remotely.** Send a program and get its output back.

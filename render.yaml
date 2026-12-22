@@ -1,0 +1,13 @@
+# Render Blueprint for the GoRemote Playground (free plan).
+services:
+  - type: web
+    name: goremote-playground
+    runtime: docker
+    plan: free
+    dockerfilePath: ./playground/Dockerfile
+    dockerContext: ./playground
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PLAYGROUND_WORKERS
+        value: "2"

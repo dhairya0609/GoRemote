@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoRemote Playground</title>
+  <meta name="description" content="Write Go in your browser and run it on a remote server, safely: a safety check on the syntax tree, a worker queue and a locked-down sandbox.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300ADD8'/%3E%3Cpath d='M9 11l6 5-6 5M17 21h7' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M9 11l6 5-6 5M17 21h7"/></svg>
+      </span>
+      <span class="name">GoRemote</span>
+      <span class="tag">Playground</span>
+    </div>
+    <nav class="links">
+      <button class="link" id="howBtn" type="button">How it works</button>
+      <a class="link" href="https://github.com/dhairya0609/GoRemote" target="_blank" rel="noreferrer">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <aside class="side" aria-label="Files">
+      <section>
+        <div class="side-head">
+          <h2>Your workspace</h2>
+          <button class="icon-btn" id="newBtn" type="button" title="New program" aria-label="New program">+</button>
+        </div>
+        <p class="who" id="who"></p>
+        <ul class="files" id="files"></ul>
+      </section>
+      <section>
+        <h2>Examples</h2>
+        <ul class="examples" id="examples"></ul>
+      </section>
+    </aside>
+
+    <section class="editor-pane" aria-label="Editor">
+      <div class="toolbar">
+        <div class="file-title">
+          <span class="dot" aria-hidden="true"></span>
+          <input id="fileName" class="file-name" spellcheck="false" aria-label="File name">
+          <span class="saved" id="saved"></span>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="deleteBtn" type="button" title="Delete this program">Delete</button>
+          <button class="btn ghost" id="formatBtn" type="button" title="Format with gofmt">Format</button>
+          <button class="btn primary" id="runBtn" type="button" title="Run (Ctrl+Enter)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <span>Run</span>
+          </button>
+        </div>
+      </div>
+      <div id="editor" class="editor"></div>
+    </section>
+
+    <section class="out-pane" aria-label="Output">
+      <ol class="stages" id="stages">
+        <li data-stage="check"><span class="ic"></span><span class="lbl">Safety check</span><span class="t"></span></li>
+        <li data-stage="queue"><span class="ic"></span><span class="lbl">Queue</span><span class="t"></span></li>
+        <li data-stage="build"><span class="ic"></span><span class="lbl">Build</span><span class="t"></span></li>
+        <li data-stage="run"><span class="ic"></span><span class="lbl">Run</span><span class="t"></span></li>
+      </ol>
+      <div class="console" id="console" aria-live="polite">
+        <p class="hint">Press <kbd>Run</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Try the blocked and limited examples to see the sandbox at work.</p>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+  </main>
+
+  <dialog id="how" class="how">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2>How it works</h2>
+    <p>Every run goes through four steps. Your code never runs on the server until it has passed the first one.</p>
+    <ol class="pipeline">
+      <li><b>Safety check.</b> The server parses your program into a Go syntax tree and checks every import against an allowlist of standard-library packages that can't reach files, the network, other processes or raw memory. Compiler directives such as <code>//go:linkname</code> and cgo are rejected too.</li>
+      <li><b>Queue.</b> A fixed pool of workers takes runs in turn, so one busy user can't slow everyone else down.</li>
+      <li><b>Build.</b> <code>go build</code> runs offline with no module downloads and a shared build cache.</li>
+      <li><b>Run.</b> The binary runs as an unprivileged user in its own process group with hard limits, and is killed if it goes over any of them.</li>
+    </ol>
+    <div class="limits" id="limits"></div>
+
+    <h3>The full system vs. this demo</h3>
+    <div class="arch">
+      <figure>
+        <figcaption>GoRemote (original, 4 VMs)</figcaption>
+        <div class="flow">
+          <span>Client</span><i>→</i><span>Ontology check<small>Python, OWL rules</small></span><i>→</i><span>nginx<small>round-robin</small></span><i>→</i>
+          <span class="stack"><span>Go server<small>chi</small></span><span>Rust server<small>actix-web</small></span></span><i>→</i>
+          <span class="stack"><span>Docker container per user</span><span>MongoDB<small>users, code, output</small></span></span>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Playground (this page, one free container)</figcaption>
+        <div class="flow">
+          <span>Browser<small>files saved locally</small></span><i>→</i><span>Go HTTP server<small>rate limited</small></span><i>→</i><span>AST safety check</span><i>→</i>
+          <span>Worker pool</span><i>→</i><span>Sandboxed process<small>non-root, prlimit, timeout</small></span>
+        </div>
+      </figure>
+    </div>
+    <p class="note">Free hosting can't start Docker containers, so the playground swaps the per-user container for a locked-down process and keeps your programs in this browser instead of MongoDB. The free server sleeps when idle, so the first visit can take up to a minute.</p>
+    <p class="note">GoRemote was built for CSE540 Cloud Computing at Ahmedabad University by Dhairya Shah, Aayushi Shah, Khwahish Patel, Krishang Shah and Vraj Desai.</p>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

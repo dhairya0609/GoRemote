@@ -35,6 +35,7 @@ The Rust server implements the same account and execution flow with actix-web.
 ## Repository layout
 
 ```
+playground/   Public demo: web editor, syntax-tree safety check, worker pool, sandboxed runs
 go-server/    Go execution server (chi, Docker SDK, MongoDB driver)
 rs-server/    Rust execution server (actix-web, Docker, MongoDB)
 nginx/        Load balancer config for the two servers
@@ -58,7 +59,7 @@ Each VM had 2 CPUs and 4 GB of RAM. The IP addresses in `nginx/nginx.conf` and `
 
 ## Ideas not built
 
-A web editor, support for more languages, rate limiting, and live container metrics.
+Support for more languages and live container metrics. A web editor and rate limiting now exist in the [playground](../playground/), a public demo that runs in one container.
 
 ## Team
 
