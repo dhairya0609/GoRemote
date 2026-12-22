@@ -10,7 +10,7 @@ import (
 )
 
 // On Linux every build and run is wrapped in prlimit (CPU time, memory,
-// processes, open files, file size) and, when the server runs as root,
+// open files, file size) at the lowest CPU priority and, when the server runs as root,
 // drops to an unprivileged "runner" user in its own process group so a
 // timeout kills the program and everything it started.
 
@@ -30,6 +30,12 @@ func runnerIDs() (uid, gid int, ok bool) {
 }
 
 func sandbox(cmd *exec.Cmd, l sandboxLimits) {
+	// Lowest CPU priority: on a small host (Render's free plan has a tenth of a CPU) a busy
+	// program would otherwise starve the server, and with it the timer that stops the program.
+	if n, err := exec.LookPath("nice"); err == nil {
+		cmd.Args = append([]string{n, "-n", "19"}, cmd.Args...)
+		cmd.Path = n
+	}
 	if pl, err := exec.LookPath("prlimit"); err == nil {
 		args := []string{pl,
 			"--cpu=" + strconv.Itoa(l.cpuSeconds),
