@@ -2,7 +2,9 @@
 
 Write Go code, save it, and run it on a remote server, safely. Every user gets their own isolated environment, code is screened for malicious patterns before it runs, and requests are shared across two servers so one busy user doesn't slow down everyone else.
 
-**Try it:** the [GoRemote Playground](playground/) lets you write and run Go in your browser and watch each run pass the safety check, the queue, the build and the sandbox.
+**Try it live: [goremote-playground.onrender.com](https://goremote-playground.onrender.com/)**. Write and run Go in your browser and watch each run pass the safety check, the queue, the build and the sandbox (code in [playground/](playground/); the free server may take ~30 s to wake up).
+
+<a href="https://goremote-playground.onrender.com/"><img src="docs/img/playground.webp" alt="The GoRemote Playground: a Go editor, example programs, and a run passing the safety check, queue, build and sandbox stages" width="800"></a>
 
 ## What it does
 
